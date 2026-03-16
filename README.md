@@ -105,8 +105,7 @@ Internet
 │   └── vpn-cluster.yaml              # CloudFormation stack: ECS cluster + EC2 ASG
 ├── iam/
 │   ├── ec2-instance-role.json        # IAM policy for the EC2 instance role
-│   ├── ecs-task-role.json            # IAM policy for the ECS task role
-│   └── ecs-task-execution-role.json  # IAM policy for the ECS task execution role
+│   └── ecs-task-role.json            # IAM policy for the ECS task role
 └── ecs/
     └── task-definition.json          # ECS task definition for ipsec-vpn-server
 ```
