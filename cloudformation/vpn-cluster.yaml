@@ -1,0 +1,80 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: ECS EC2 cluster for IPsec VPN server
+
+Parameters:
+  ClusterName:
+    Type: String
+    Default: vpn-cluster
+  InstanceType:
+    Type: String
+    Default: t3.small
+  KeyPairName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: EC2 key pair for SSH access
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: Your VPN VPC
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Your public subnet
+  SecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Your EC2 security group (UDP 500, 4500)
+  EC2InstanceProfileArn:
+    Type: String
+    Description: ARN of your EC2 instance profile (not the role ARN - the instance profile ARN)
+
+Resources:
+
+  ECSCluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: !Ref ClusterName
+
+  ECSLaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateName: vpn-ecs-launch-template
+      LaunchTemplateData:
+        ImageId: !Sub resolve:ssm:/aws/service/ecs/optimized-ami/amazon-linux-2023/recommended/image_id
+        InstanceType: !Ref InstanceType
+        KeyName: !Ref KeyPairName
+        IamInstanceProfile:
+          Arn: !Ref EC2InstanceProfileArn
+        SecurityGroupIds:
+          - !Ref SecurityGroupId
+        UserData:
+          Fn::Base64: !Sub |
+            #!/bin/bash
+            echo ECS_CLUSTER=${ClusterName} >> /etc/ecs/ecs.config
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs:
+              VolumeSize: 30
+              VolumeType: gp3
+              DeleteOnTermination: true
+
+  ECSAutoScalingGroup:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      AutoScalingGroupName: vpn-ecs-asg
+      MinSize: '1'
+      MaxSize: '1'
+      DesiredCapacity: '1'
+      LaunchTemplate:
+        LaunchTemplateId: !Ref ECSLaunchTemplate
+        Version: !GetAtt ECSLaunchTemplate.LatestVersionNumber
+      VPCZoneIdentifier:
+        - !Ref SubnetId
+      Tags:
+        - Key: Name
+          Value: vpn-ecs-instance
+          PropagateAtLaunch: true
+
+Outputs:
+  ClusterName:
+    Value: !Ref ECSCluster
+    Description: ECS Cluster name
+  AutoScalingGroup:
+    Value: !Ref ECSAutoScalingGroup
+    Description: Auto Scaling Group name

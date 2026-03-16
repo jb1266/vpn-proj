@@ -1,0 +1,77 @@
+{
+  "family": "ipsec-vpn-server",
+  "taskRoleArn": "arn:aws:iam::YOUR_ACCOUNT_NUMBER:role/EC2-VPN",
+  "executionRoleArn": "arn:aws:iam::YOUR_ACCOUNT_NUMBER:role/ecsTaskExecutionRole",
+  "networkMode": "host",
+  "requiresCompatibilities": ["EC2"],
+  "cpu": "1024",
+  "memory": "1800",
+  "runtimePlatform": {
+    "cpuArchitecture": "X86_64",
+    "operatingSystemFamily": "LINUX"
+  },
+  "containerDefinitions": [
+    {
+      "name": "ipsec-vpn-server",
+      "image": "hwdsl2/ipsec-vpn-server",
+      "cpu": 0,
+      "essential": true,
+      "privileged": true,
+      "portMappings": [
+        { "containerPort": 500,  "hostPort": 500,  "protocol": "udp" },
+        { "containerPort": 4500, "hostPort": 4500, "protocol": "udp" }
+      ],
+      "secrets": [
+        {
+          "name": "VPN_IPSEC_PSK",
+          "valueFrom": "arn:aws:secretsmanager:YOUR_REGION:YOUR_ACCOUNT_NUMBER:secret:vpn/ipsec-psk-XXXXXX:VPN_IPSEC_PSK::"
+        },
+        {
+          "name": "VPN_USER",
+          "valueFrom": "arn:aws:secretsmanager:YOUR_REGION:YOUR_ACCOUNT_NUMBER:secret:vpn/ipsec-psk-XXXXXX:VPN_USER::"
+        },
+        {
+          "name": "VPN_PASSWORD",
+          "valueFrom": "arn:aws:secretsmanager:YOUR_REGION:YOUR_ACCOUNT_NUMBER:secret:vpn/ipsec-psk-XXXXXX:VPN_PASSWORD::"
+        }
+      ],
+      "mountPoints": [
+        {
+          "sourceVolume": "EFS-Mount-for-ECS",
+          "containerPath": "/etc/ipsec.d",
+          "readOnly": false
+        }
+      ],
+      "linuxParameters": {
+        "capabilities": {
+          "add": ["NET_ADMIN"],
+          "drop": []
+        }
+      },
+      "environment": [],
+      "volumesFrom": [],
+      "systemControls": [],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/ipsec-vpn-server",
+          "awslogs-create-group": "true",
+          "awslogs-region": "YOUR_REGION",
+          "awslogs-stream-prefix": "ecs"
+        }
+      }
+    }
+  ],
+  "volumes": [
+    {
+      "name": "EFS-Mount-for-ECS",
+      "efsVolumeConfiguration": {
+        "fileSystemId": "YOUR_EFS_ID",
+        "rootDirectory": "/"
+      }
+    }
+  ],
+  "placementConstraints": [],
+  "enableFaultInjection": false,
+  "tags": []
+}
